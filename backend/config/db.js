@@ -1,14 +1,10 @@
-import mongoose from 'mongoose';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaClient } from '@prisma/client';
+import { databaseUrl, ensureDatabaseDirectory } from './databasePath.js';
 
-const connectDB = async () => {
-  const mongoUri = process.env.MONGODB_URI;
+// Keep the SQLite database in this project directory; no external URL is accepted.
+ensureDatabaseDirectory();
 
-  if (!mongoUri) {
-    throw new Error('MONGODB_URI is not configured. Add it to your environment.');
-  }
+const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
 
-  await mongoose.connect(mongoUri);
-  console.log('MongoDB connected.');
-};
-
-export default connectDB;
+export const prisma = new PrismaClient({ adapter });

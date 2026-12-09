@@ -1,18 +1,32 @@
 {
-  "name": "interntrack-backend",
+  "name": "kizuna-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "REST API backend for the InternTrack internship application management system.",
+  "description": "Backend for the Kizuna internship application management system.",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev"
   },
   "dependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.0.0",
+    "@prisma/client": "^7.0.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
-    "mongoose": "^9.13.3",
     "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "prisma": "^7.0.0"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "better-sqlite3@12.11.1": true,
+    "prisma@7.10.1": true
   }
 }

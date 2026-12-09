@@ -1,3 +1,8 @@
 node_modules/
 .env
 npm-debug.log*
+generated/
+data/*.db
+data/*.db-journal
+data/*.db-shm
+data/*.db-wal
