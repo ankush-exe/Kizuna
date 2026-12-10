@@ -2,7 +2,6 @@ node_modules/
 .env
 npm-debug.log*
 data/*.db
-!data/kizuna.db
 data/*.db-journal
 data/*.db-shm
 data/*.db-wal

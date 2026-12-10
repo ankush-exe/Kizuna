@@ -20,6 +20,13 @@ class User {
     `).run(name.trim(), email.trim().toLowerCase(), password, role);
     return User.findById(Number(result.lastInsertRowid));
   }
+
+  static async updateProfile(id, name) {
+    await db.prepare(`
+      UPDATE users SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
+    `).run(name.trim(), id);
+    return User.findById(id);
+  }
 }
 
 export default User;

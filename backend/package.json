@@ -8,11 +8,14 @@
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch-path=server.js server.js",
     "admin:create": "node --env-file-if-exists=.env scripts/createAdmin.js",
+    "db:import-turso": "node --env-file-if-exists=.env scripts/importSqliteToTurso.js",
     "db:generate": "prisma generate",
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@libsql/client": "^0.15.15",
     "@prisma/adapter-better-sqlite3": "^7.0.0",
+    "@prisma/adapter-libsql": "^7.10.1",
     "@prisma/client": "^7.0.0",
     "bcrypt": "^6.0.0",
     "dotenv": "^16.4.7",

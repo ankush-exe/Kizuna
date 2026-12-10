@@ -9,7 +9,14 @@ export const errorMiddleware = (error, _req, res, _next) => {
   const status = Number.isInteger(error.statusCode)
     ? error.statusCode
     : Number.isInteger(error.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
-  if (status >= 500) console.error(error);
+  if (status >= 500) {
+    console.error('[request]', {
+      event: 'request_failed',
+      status,
+      errorType: typeof error?.name === 'string' ? error.name : 'Error',
+      code: typeof error?.code === 'string' ? error.code : undefined,
+    });
+  }
 
   res.status(status).json({
     success: false,

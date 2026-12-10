@@ -1,11 +1,21 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
-import { databaseUrl, ensureDatabaseDirectory } from './databasePath.js';
+import { databaseUrl, ensureDatabaseDirectory, isProductionDatabase } from './databasePath.js';
 
 ensureDatabaseDirectory();
 
-const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+const tursoUrl = process.env.TURSO_DATABASE_URL;
+const tursoToken = process.env.TURSO_AUTH_TOKEN;
+if (isProductionDatabase && (!tursoUrl || !tursoToken)) {
+  throw new Error('Production requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
+}
+
+const adapter = isProductionDatabase
+  ? new PrismaLibSql({ url: tursoUrl, authToken: tursoToken })
+  : new PrismaBetterSqlite3({ url: databaseUrl });
+export const databaseTarget = isProductionDatabase ? 'turso' : 'sqlite';
 export const prisma = new PrismaClient({ adapter });
 
 let initialization;
@@ -15,7 +25,7 @@ export async function initializeDatabase() {
     initialization = (async () => {
       await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON');
       const schema = readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8');
-      for (const statement of schema.split(';').map((part) => part.trim()).filter(Boolean)) {
+      for (const statement of schema.split(/;\s*(?=CREATE\b|$)/i).map((part) => part.trim()).filter(Boolean)) {
         await prisma.$executeRawUnsafe(statement);
       }
       return prisma;

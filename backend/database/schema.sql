@@ -39,3 +39,51 @@ CREATE TABLE IF NOT EXISTS applications (
 CREATE INDEX IF NOT EXISTS internships_status_deadline_idx ON internships(status, application_deadline);
 CREATE INDEX IF NOT EXISTS applications_student_idx ON applications(student_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS applications_internship_idx ON applications(internship_id);
+
+CREATE TRIGGER IF NOT EXISTS applications_student_fk_insert
+BEFORE INSERT ON applications
+FOR EACH ROW
+WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.student_id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS applications_internship_fk_insert
+BEFORE INSERT ON applications
+FOR EACH ROW
+WHEN NOT EXISTS (SELECT 1 FROM internships WHERE id = NEW.internship_id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS applications_student_fk_update
+BEFORE UPDATE OF student_id ON applications
+FOR EACH ROW
+WHEN NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.student_id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS applications_internship_fk_update
+BEFORE UPDATE OF internship_id ON applications
+FOR EACH ROW
+WHEN NOT EXISTS (SELECT 1 FROM internships WHERE id = NEW.internship_id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS users_restrict_application_delete
+BEFORE DELETE ON users
+FOR EACH ROW
+WHEN EXISTS (SELECT 1 FROM applications WHERE student_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS internships_restrict_application_delete
+BEFORE DELETE ON internships
+FOR EACH ROW
+WHEN EXISTS (SELECT 1 FROM applications WHERE internship_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'FOREIGN KEY constraint failed');
+END;

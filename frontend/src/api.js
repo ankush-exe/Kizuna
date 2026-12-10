@@ -2,7 +2,8 @@
 const API_BASE = import.meta.env.PROD ? '/api' : (import.meta.env.VITE_API_BASE || '/api');
 
 async function request(path, options = {}) {
-  const token = localStorage.getItem('kizuna.token');
+  const publicAuthAttempt = path === '/auth/login' || path === '/auth/register';
+  const token = publicAuthAttempt ? null : localStorage.getItem('kizuna.token');
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
@@ -21,7 +22,9 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new CustomEvent('kizuna:unauthorized'));
+    if (response.status === 401 && token) {
+      window.dispatchEvent(new CustomEvent('kizuna:unauthorized'));
+    }
     throw new Error(payload?.message || `Request failed (${response.status}).`);
   }
   return payload;
