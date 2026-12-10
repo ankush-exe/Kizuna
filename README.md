@@ -1,10 +1,10 @@
 # Kizuna – Internship Application Management System
 
-Kizuna is an internship application management system with a React client and Node.js REST API. Students browse roles and apply; administrators manage opportunities and review applications. The API uses SQLite through libSQL, JWT authentication, bcrypt, and Zod request validation. Local development uses `backend/data/kizuna.db`; Vercel deployments use hosted Turso SQLite.
+Kizuna is an internship application management system with a React client and Node.js REST API. Students browse roles and apply; administrators manage opportunities and review applications. The API uses a bundled SQLite database through libSQL, JWT authentication, bcrypt, and Zod request validation.
 
 ## Technology
 
-React, Vite, Node.js ES modules, Express, SQLite/libSQL (`@libsql/client`), Turso, bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
+React, Vite, Node.js ES modules, Express, SQLite/libSQL (`@libsql/client`), bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
 
 ## Project structure
 
@@ -17,7 +17,7 @@ backend/
 ├── config/db.js
 ├── controllers/                 # Authentication, internships, applications
 ├── database/schema.sql          # Idempotent schema; never resets existing data
-├── data/kizuna.db               # Local SQLite file (gitignored; not used in Vercel production)
+├── data/kizuna.db               # Bundled SQLite seed database
 ├── middlewares/                 # Authentication, roles, validation, errors
 ├── models/                      # Parameterized SQLite queries
 ├── routes/                      # API route definitions
@@ -49,7 +49,7 @@ Start the server directly with environment variables if you do not want a `.env`
 JWT_SECRET='replace-with-a-long-random-secret' npm start
 ```
 
-The development watcher is available with `npm run dev`. Without Turso variables, the API initializes the local SQLite file at `backend/data/kizuna.db`. The path is based on the backend directory and cannot be redirected. In production, configure `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the API refuses to use a local file. The schema uses `CREATE TABLE IF NOT EXISTS` and does not reset data.
+The development watcher is available with `npm run dev`. The API initializes the SQLite file at `backend/data/kizuna.db`. On Vercel, it copies the bundled database to the writable `/tmp` directory before opening it. The schema uses `CREATE TABLE IF NOT EXISTS` and does not reset existing records.
 
 Verify startup and database connectivity:
 
@@ -75,20 +75,17 @@ The script hashes the password and refuses to replace an existing account or pro
 
 ## Deploy frontend, API, and SQLite on Vercel
 
-Vercel functions do not provide durable local file storage. Kizuna keeps SQLite by using Turso Cloud (libSQL, SQLite-compatible) through Vercel's Turso Marketplace integration. The local `backend/data/kizuna.db` remains gitignored; committing it would not make writes persistent on Vercel.
+Vercel functions do not provide durable local file storage. The deployment bundles `backend/data/kizuna.db` as its initial data, then copies it to `/tmp` so SQLite can read and write while that function instance is running. Writes made at runtime are temporary and can be lost on a cold start or served by another instance. This setup is intended for the college demonstration; it is not suitable for durable multi-instance production data.
 
-The root `vercel.json` defines a single Vercel project with two services. From the repository root, run `vercel link` once to link the repo to your Vercel project. Add the Turso Marketplace integration and application environment variables to that project, then deploy both services together:
+The root `vercel.json` defines a single Vercel project with two services. From the repository root, link the repo to the existing Vercel project and deploy both services together:
 
 1. Run `vercel link` from the repository root to connect the single multi-service project.
-2. Add the **Turso** integration from Vercel Marketplace. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for the backend service.
-3. Add `JWT_SECRET` (at least 32 random characters), `JWT_EXPIRES_IN=1d`, and `NODE_ENV=production` to the project environment. The frontend and API share one origin, so the browser uses the same-origin `/api` route without CORS configuration.
-4. Run `vercel dev` from the repository root to test both services together, then `vercel --prod` to deploy them under one project and domain.
+2. Ensure `JWT_SECRET` is set for the backend in Vercel (at least 32 characters). The same `process.env.JWT_SECRET` value is used for token signing and verification. No database URL or database credentials are required. The frontend and API share one origin, so the browser uses the same-origin `/api` route without CORS configuration.
+3. Run `vercel dev` from the repository root to test both services together, then deploy the commit under the existing project.
 
-The top-level rewrites make the frontend public at `/` and route `/api/...` requests to the backend. The SQL schema is included in the backend function bundle. Check `https://<deployment-domain>/api/health`; a healthy response includes `"database":"connected"`.
+The top-level rewrites make the frontend public at `/` and route `/api/...` requests to the backend. The SQL schema and seed database are included in the backend function bundle. Check `https://<deployment-domain>/api/health`; a healthy response includes `"database":"connected"`.
 
-To provision an admin in production, pull the Vercel project's production environment variables into `backend/.env`, add `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to that ignored file, then run `npm run admin:create` from `backend/`. The script connects to Turso when its URL and token are set. Do not commit `.env` or the local database.
-
-Existing local user, internship, and application records are not automatically copied to Turso. Create or import demo records there separately after the production database is connected.
+Do not provision or modify accounts in a live Vercel function: its `/tmp` database is temporary. For demo accounts and listings, update the bundled database before deployment. Never commit `.env` or credentials.
 
 ## API endpoints
 

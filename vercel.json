@@ -6,7 +6,7 @@
       "framework": "express",
       "functions": {
         "server.js": {
-          "includeFiles": "database/schema.sql"
+          "includeFiles": "{database/schema.sql,data/kizuna.db}"
         }
       }
     },

@@ -1,12 +1,17 @@
 import { createClient } from '@libsql/client';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const backendDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dataDirectory = resolve(backendDirectory, 'data');
-const databasePath = resolve(dataDirectory, 'kizuna.db');
-const pathFromData = relative(dataDirectory, databasePath);
+const bundledDatabasePath = resolve(dataDirectory, 'kizuna.db');
+const isVercelRuntime = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+const databasePath = isVercelRuntime
+  ? resolve(tmpdir(), 'kizuna.db')
+  : bundledDatabasePath;
+const pathFromData = relative(dataDirectory, bundledDatabasePath);
 
 if (pathFromData.startsWith(`..${sep}`) || pathFromData === '..' || pathFromData === '') {
   throw new Error('Kizuna database path must stay inside backend/data.');
@@ -18,16 +23,16 @@ let initialization;
 function getClient() {
   if (client) return client;
 
-  const url = process.env.TURSO_DATABASE_URL;
-  const authToken = process.env.TURSO_AUTH_TOKEN;
-
-  if (url && !authToken) throw new Error('TURSO_AUTH_TOKEN must be configured with TURSO_DATABASE_URL.');
-  if (!url && process.env.NODE_ENV === 'production') {
-    throw new Error('Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for production.');
+  if (isVercelRuntime) {
+    if (!existsSync(bundledDatabasePath)) {
+      throw new Error('The bundled SQLite database backend/data/kizuna.db is missing.');
+    }
+    if (!existsSync(databasePath)) copyFileSync(bundledDatabasePath, databasePath);
+  } else {
+    mkdirSync(dataDirectory, { recursive: true });
   }
 
-  if (!url) mkdirSync(dataDirectory, { recursive: true });
-  client = createClient({ url: url || `file:${databasePath}`, authToken });
+  client = createClient({ url: `file:${databasePath}` });
   return client;
 }
 
