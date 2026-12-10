@@ -77,17 +77,16 @@ The script hashes the password and refuses to replace an existing account or pro
 
 Vercel functions do not provide durable local file storage. Kizuna keeps SQLite by using Turso Cloud (libSQL, SQLite-compatible) through Vercel's Turso Marketplace integration. The local `backend/data/kizuna.db` remains gitignored; committing it would not make writes persistent on Vercel.
 
-Create two Vercel projects from this same GitHub repository so Vercel builds the frontend and API from their own folders:
+The root `vercel.json` defines a single Vercel project with two services. From the repository root, run `vercel link` once to link the repo to your Vercel project. Add the Turso Marketplace integration and application environment variables to that project, then deploy both services together:
 
-1. Create the API project with **Root Directory** set to `backend/`. Vercel detects the Express app in `server.js`; `backend/vercel.json` includes the SQL schema in the function bundle.
-2. Add the **Turso** integration to the API project from Vercel Marketplace. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
-3. Add `JWT_SECRET` (at least 32 random characters), `JWT_EXPIRES_IN=1d`, `NODE_ENV=production`, and `CORS_ORIGINS` set to the exact frontend origin (for example `https://kizuna.vercel.app`) to the API project. Redeploy it after adding variables.
-4. Create the frontend project from the same repository with **Root Directory** set to `frontend/`. Set `VITE_API_BASE` to the API deployment URL plus `/api` (for example `https://kizuna-api.vercel.app/api`), then deploy.
-5. Add any additional frontend production or preview origins to the API's `CORS_ORIGINS` value, separated by commas.
+1. Run `vercel link` from the repository root to connect the single multi-service project.
+2. Add the **Turso** integration from Vercel Marketplace. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for the backend service.
+3. Add `JWT_SECRET` (at least 32 random characters), `JWT_EXPIRES_IN=1d`, and `NODE_ENV=production` to the project environment. The frontend and API share one origin, so the browser uses the same-origin `/api` route without CORS configuration.
+4. Run `vercel dev` from the repository root to test both services together, then `vercel --prod` to deploy them under one project and domain.
 
-The two Vercel projects deploy independently from the same repo. Once linked, a push can trigger both deployments. Check `https://<api-deployment>/api/health`; a healthy response includes `"database":"connected"`.
+The top-level rewrites make the frontend public at `/` and route `/api/...` requests to the backend. The SQL schema is included in the backend function bundle. Check `https://<deployment-domain>/api/health`; a healthy response includes `"database":"connected"`.
 
-To provision an admin in production, pull the API project's production environment variables into `backend/.env`, add `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to that ignored file, then run `npm run admin:create` from `backend/`. The script connects to Turso when its URL and token are set. Do not commit `.env` or the local database.
+To provision an admin in production, pull the Vercel project's production environment variables into `backend/.env`, add `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to that ignored file, then run `npm run admin:create` from `backend/`. The script connects to Turso when its URL and token are set. Do not commit `.env` or the local database.
 
 Existing local user, internship, and application records are not automatically copied to Turso. Create or import demo records there separately after the production database is connected.
 

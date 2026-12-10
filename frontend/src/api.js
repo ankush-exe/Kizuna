@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_BASE || '/api';
+// Production always uses the same-origin Vercel /api service rewrite.
+const API_BASE = import.meta.env.PROD ? '/api' : (import.meta.env.VITE_API_BASE || '/api');
 
 async function request(path, options = {}) {
   const token = localStorage.getItem('kizuna.token');

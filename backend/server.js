@@ -16,19 +16,6 @@ app.use(helmet());
 app.use(express.json({ limit: '10kb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-const allowedOrigins = new Set((process.env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean));
-app.use((req, res, next) => {
-  const origin = req.get('origin');
-  if (origin && (allowedOrigins.has(origin) || process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
-    res.set('Access-Control-Allow-Origin', origin);
-    res.set('Vary', 'Origin');
-    res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  }
-  if (req.method === 'OPTIONS') return res.sendStatus(origin && !res.get('Access-Control-Allow-Origin') ? 403 : 204);
-  return next();
-});
-
 app.get('/api/health', async (_req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
