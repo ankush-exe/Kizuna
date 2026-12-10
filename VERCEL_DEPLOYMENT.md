@@ -28,7 +28,7 @@ Configure `JWT_SECRET` in the Vercel project's **Settings → Environment Variab
 ## Runtime and security notes
 
 - `backend/server.js` exports the Express app for Vercel and calls `app.listen()` only when run directly for local development.
-- The backend uses the module-scoped `@libsql/client` with a local SQLite file. Vercel bundles the seed database and copies it to writable `/tmp` before opening it. Vercel's function filesystem is temporary: runtime database writes are not durable across cold starts or instances. The client is closed during local process shutdown; Vercel manages the function lifecycle.
+- The backend uses Prisma's `better-sqlite3` adapter with a local SQLite file. Vercel bundles the seed database and copies it to writable `/tmp` before opening it. Vercel's function filesystem is temporary: runtime database writes are not durable across cold starts or instances. Prisma is disconnected during local process shutdown; Vercel manages the function lifecycle.
 - Vercel rewrites keep `/api` in the path, matching the Express mounts. The root rewrite sends all other paths to the Vite service for its SPA fallback.
 - The app uses bearer JWTs in the `Authorization` header and browser local storage; it does not use cookies or server sessions, so cookie security and CSRF settings do not apply. Helmet remains enabled.
 - The services share one origin, so production CORS middleware is unnecessary. Vite's development proxy handles local `/api` requests.

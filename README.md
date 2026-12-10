@@ -4,7 +4,7 @@ Kizuna is an internship application management system with a React client and No
 
 ## Technology
 
-React, Vite, Node.js ES modules, Express, SQLite/libSQL (`@libsql/client`), bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
+React, Vite, Node.js ES modules, Express, Prisma with SQLite, bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
 
 ## Project structure
 

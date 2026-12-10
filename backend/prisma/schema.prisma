@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  password     String
+  role         String        @default("student")
+  createdAt    String        @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("created_at")
+  updatedAt    String        @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("updated_at")
+  applications Application[]
+
+  @@map("users")
+}
+
+model Internship {
+  id                  Int           @id @default(autoincrement())
+  title               String
+  company             String
+  description         String
+  location            String
+  internshipType      String        @map("internship_type")
+  duration            String
+  stipend             String        @default("")
+  requirements        String        @default("[]")
+  applicationDeadline String        @map("application_deadline")
+  status              String        @default("active")
+  createdAt           String        @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("created_at")
+  updatedAt           String        @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("updated_at")
+  applications        Application[]
+
+  @@index([status, applicationDeadline], map: "internships_status_deadline_idx")
+  @@map("internships")
+}
+
+model Application {
+  id           Int        @id @default(autoincrement())
+  studentId    Int        @map("student_id")
+  internshipId Int        @map("internship_id")
+  coverLetter  String     @map("cover_letter")
+  resumeUrl    String?    @map("resume_url")
+  status       String     @default("pending")
+  createdAt    String     @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("created_at")
+  updatedAt    String     @default(dbgenerated("(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")) @map("updated_at")
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([studentId, internshipId])
+  @@index([studentId, createdAt(sort: Desc)], map: "applications_student_idx")
+  @@index([internshipId], map: "applications_internship_idx")
+  @@map("applications")
+}

@@ -1,49 +1,24 @@
-import { createClient } from '@libsql/client';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaClient } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+import { databaseUrl, ensureDatabaseDirectory } from './databasePath.js';
 
-const backendDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dataDirectory = resolve(backendDirectory, 'data');
-const bundledDatabasePath = resolve(dataDirectory, 'kizuna.db');
-const isVercelRuntime = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-const databasePath = isVercelRuntime
-  ? resolve(tmpdir(), 'kizuna.db')
-  : bundledDatabasePath;
-const pathFromData = relative(dataDirectory, bundledDatabasePath);
+ensureDatabaseDirectory();
 
-if (pathFromData.startsWith(`..${sep}`) || pathFromData === '..' || pathFromData === '') {
-  throw new Error('Kizuna database path must stay inside backend/data.');
-}
+const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+export const prisma = new PrismaClient({ adapter });
 
-let client;
 let initialization;
-
-function getClient() {
-  if (client) return client;
-
-  if (isVercelRuntime) {
-    if (!existsSync(bundledDatabasePath)) {
-      throw new Error('The bundled SQLite database backend/data/kizuna.db is missing.');
-    }
-    if (!existsSync(databasePath)) copyFileSync(bundledDatabasePath, databasePath);
-  } else {
-    mkdirSync(dataDirectory, { recursive: true });
-  }
-
-  client = createClient({ url: `file:${databasePath}` });
-  return client;
-}
 
 export async function initializeDatabase() {
   if (!initialization) {
     initialization = (async () => {
-      const sqlClient = getClient();
-      const schema = readFileSync(resolve(backendDirectory, 'database/schema.sql'), 'utf8');
-      await sqlClient.execute('PRAGMA foreign_keys = ON');
-      await sqlClient.executeMultiple(schema);
-      return sqlClient;
+      await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON');
+      const schema = readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8');
+      for (const statement of schema.split(';').map((part) => part.trim()).filter(Boolean)) {
+        await prisma.$executeRawUnsafe(statement);
+      }
+      return prisma;
     })().catch((error) => {
       initialization = undefined;
       throw error;
@@ -52,26 +27,54 @@ export async function initializeDatabase() {
   return initialization;
 }
 
+const normalizeSqliteError = (error) => {
+  const detail = `${error.message ?? ''} ${JSON.stringify(error.meta ?? {})}`;
+  const code = /UNIQUE constraint failed/i.test(detail)
+    ? 'SQLITE_CONSTRAINT_UNIQUE'
+    : /FOREIGN KEY constraint failed/i.test(detail)
+      ? 'SQLITE_CONSTRAINT_FOREIGNKEY'
+      : undefined;
+  if (!code) return error;
+
+  const normalized = new Error(error.message, { cause: error });
+  normalized.code = code;
+  return normalized;
+};
+
+const normalizeRows = (rows) => rows.map((row) => Object.fromEntries(
+  Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value]),
+));
+
 const prepare = (sql) => ({
   async get(...args) {
-    const result = await (await initializeDatabase()).execute({ sql, args });
-    return result.rows[0];
+    const rows = normalizeRows(await (await initializeDatabase()).$queryRawUnsafe(sql, ...args));
+    return rows[0];
   },
   async all(...args) {
-    const result = await (await initializeDatabase()).execute({ sql, args });
-    return result.rows;
+    return normalizeRows(await (await initializeDatabase()).$queryRawUnsafe(sql, ...args));
   },
   async run(...args) {
-    const result = await (await initializeDatabase()).execute({ sql, args });
-    return { changes: result.rowsAffected, lastInsertRowid: result.lastInsertRowid };
+    const statement = sql.trim().replace(/;$/, '');
+    try {
+      const rows = normalizeRows(await (await initializeDatabase())
+        .$queryRawUnsafe(`${statement} RETURNING rowid AS __lastInsertRowid`, ...args));
+      return {
+        changes: rows.length,
+        lastInsertRowid: rows[0]?.__lastInsertRowid === undefined
+          ? undefined
+          : Number(rows[0].__lastInsertRowid),
+      };
+    } catch (error) {
+      throw normalizeSqliteError(error);
+    }
   },
 });
 
 export const db = {
   prepare,
   async close() {
-    if (client) await client.close();
+    await prisma.$disconnect();
   },
 };
 
-export { databasePath };
+export { databaseUrl as databasePath };
