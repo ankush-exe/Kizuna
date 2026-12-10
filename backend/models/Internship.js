@@ -20,11 +20,11 @@ const columns = `id, title, company, description, location, internship_type,
   duration, stipend, requirements, application_deadline, status, created_at, updated_at`;
 
 class Internship {
-  static findById(id) {
-    return serialize(db.prepare(`SELECT ${columns} FROM internships WHERE id = ?`).get(id));
+  static async findById(id) {
+    return serialize(await db.prepare(`SELECT ${columns} FROM internships WHERE id = ?`).get(id));
   }
 
-  static list({ query = '', status = 'active', limit = 20, offset = 0 }) {
+  static async list({ query = '', status = 'active', limit = 20, offset = 0 }) {
     const where = [];
     const params = [];
     if (status !== 'all') {
@@ -36,14 +36,14 @@ class Internship {
       params.push(`%${query}%`, `%${query}%`);
     }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = db.prepare(`SELECT ${columns} FROM internships ${clause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    const rows = await db.prepare(`SELECT ${columns} FROM internships ${clause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
       .all(...params, limit, offset);
-    const total = db.prepare(`SELECT COUNT(*) AS count FROM internships ${clause}`).get(...params).count;
+    const total = (await db.prepare(`SELECT COUNT(*) AS count FROM internships ${clause}`).get(...params)).count;
     return { items: rows.map(serialize), total };
   }
 
-  static create(input) {
-    const result = db.prepare(`
+  static async create(input) {
+    const result = await db.prepare(`
       INSERT INTO internships
         (title, company, description, location, internship_type, duration, stipend,
          requirements, application_deadline, status)
@@ -56,8 +56,8 @@ class Internship {
     return Internship.findById(Number(result.lastInsertRowid));
   }
 
-  static update(id, input) {
-    db.prepare(`
+  static async update(id, input) {
+    await db.prepare(`
       UPDATE internships SET title = ?, company = ?, description = ?, location = ?,
         internship_type = ?, duration = ?, stipend = ?, requirements = ?,
         application_deadline = ?, status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -70,12 +70,15 @@ class Internship {
     return Internship.findById(id);
   }
 
-  static delete(id) {
-    return db.prepare('DELETE FROM internships WHERE id = ?').run(id).changes > 0;
+  static async delete(id) {
+    return (await db.prepare(`
+      DELETE FROM internships
+      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM applications WHERE internship_id = ?)
+    `).run(id, id)).changes > 0;
   }
 
-  static hasApplications(id) {
-    return Boolean(db.prepare('SELECT 1 FROM applications WHERE internship_id = ? LIMIT 1').get(id));
+  static async hasApplications(id) {
+    return Boolean(await db.prepare('SELECT 1 FROM applications WHERE internship_id = ? LIMIT 1').get(id));
   }
 }
 

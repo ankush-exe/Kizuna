@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { createClient } from '@libsql/client';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,17 +12,61 @@ if (pathFromData.startsWith(`..${sep}`) || pathFromData === '..' || pathFromData
   throw new Error('Kizuna database path must stay inside backend/data.');
 }
 
-let db = null;
+let client;
+let initialization;
 
-try {
-  mkdirSync(dataDirectory, { recursive: true });
-  db = new Database(databasePath);
-  db.pragma('foreign_keys = ON');
-  db.exec(readFileSync(resolve(backendDirectory, 'database/schema.sql'), 'utf8'));
-} catch (error) {
-  db?.close();
-  db = null;
-  console.error(`Kizuna SQLite database is unavailable: ${error.message}`);
+function getClient() {
+  if (client) return client;
+
+  const url = process.env.TURSO_DATABASE_URL;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
+
+  if (url && !authToken) throw new Error('TURSO_AUTH_TOKEN must be configured with TURSO_DATABASE_URL.');
+  if (!url && process.env.NODE_ENV === 'production') {
+    throw new Error('Configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for production.');
+  }
+
+  if (!url) mkdirSync(dataDirectory, { recursive: true });
+  client = createClient({ url: url || `file:${databasePath}`, authToken });
+  return client;
 }
 
-export { databasePath, db };
+export async function initializeDatabase() {
+  if (!initialization) {
+    initialization = (async () => {
+      const sqlClient = getClient();
+      const schema = readFileSync(resolve(backendDirectory, 'database/schema.sql'), 'utf8');
+      await sqlClient.execute('PRAGMA foreign_keys = ON');
+      await sqlClient.executeMultiple(schema);
+      return sqlClient;
+    })().catch((error) => {
+      initialization = undefined;
+      throw error;
+    });
+  }
+  return initialization;
+}
+
+const prepare = (sql) => ({
+  async get(...args) {
+    const result = await (await initializeDatabase()).execute({ sql, args });
+    return result.rows[0];
+  },
+  async all(...args) {
+    const result = await (await initializeDatabase()).execute({ sql, args });
+    return result.rows;
+  },
+  async run(...args) {
+    const result = await (await initializeDatabase()).execute({ sql, args });
+    return { changes: result.rowsAffected, lastInsertRowid: result.lastInsertRowid };
+  },
+});
+
+export const db = {
+  prepare,
+  async close() {
+    if (client) await client.close();
+  },
+};
+
+export { databasePath };

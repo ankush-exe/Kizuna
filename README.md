@@ -1,10 +1,10 @@
 # Kizuna – Internship Application Management System
 
-Kizuna is an internship application management system with a React client and Node.js REST API. Students browse roles and apply; administrators manage opportunities and review applications. The API uses an isolated local SQLite database, JWT authentication, bcrypt, and Zod request validation.
+Kizuna is an internship application management system with a React client and Node.js REST API. Students browse roles and apply; administrators manage opportunities and review applications. The API uses SQLite through libSQL, JWT authentication, bcrypt, and Zod request validation. Local development uses `backend/data/kizuna.db`; Vercel deployments use hosted Turso SQLite.
 
 ## Technology
 
-React, Vite, Node.js ES modules, Express, SQLite (`better-sqlite3`), bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
+React, Vite, Node.js ES modules, Express, SQLite/libSQL (`@libsql/client`), Turso, bcrypt, JSON Web Tokens, Zod, Helmet, and Morgan.
 
 ## Project structure
 
@@ -17,7 +17,7 @@ backend/
 ├── config/db.js
 ├── controllers/                 # Authentication, internships, applications
 ├── database/schema.sql          # Idempotent schema; never resets existing data
-├── data/kizuna.db               # Kizuna's isolated SQLite database (gitignored)
+├── data/kizuna.db               # Local SQLite file (gitignored; not used in Vercel production)
 ├── middlewares/                 # Authentication, roles, validation, errors
 ├── models/                      # Parameterized SQLite queries
 ├── routes/                      # API route definitions
@@ -49,7 +49,7 @@ Start the server directly with environment variables if you do not want a `.env`
 JWT_SECRET='replace-with-a-long-random-secret' npm start
 ```
 
-The development watcher is available with `npm run dev`. SQLite initializes on startup. The database file is resolved from the backend directory and is always `backend/data/kizuna.db`; it cannot be redirected through an environment variable. Foreign-key checks are enabled. The schema uses `CREATE TABLE IF NOT EXISTS` and does not reset data.
+The development watcher is available with `npm run dev`. Without Turso variables, the API initializes the local SQLite file at `backend/data/kizuna.db`. The path is based on the backend directory and cannot be redirected. In production, configure `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; the API refuses to use a local file. The schema uses `CREATE TABLE IF NOT EXISTS` and does not reset data.
 
 Verify startup and database connectivity:
 
@@ -72,6 +72,24 @@ unset ADMIN_NAME ADMIN_EMAIL ADMIN_PASSWORD
 ```
 
 The script hashes the password and refuses to replace an existing account or promote an existing student.
+
+## Deploy frontend, API, and SQLite on Vercel
+
+Vercel functions do not provide durable local file storage. Kizuna keeps SQLite by using Turso Cloud (libSQL, SQLite-compatible) through Vercel's Turso Marketplace integration. The local `backend/data/kizuna.db` remains gitignored; committing it would not make writes persistent on Vercel.
+
+Create two Vercel projects from this same GitHub repository so Vercel builds the frontend and API from their own folders:
+
+1. Create the API project with **Root Directory** set to `backend/`. Vercel detects the Express app in `server.js`; `backend/vercel.json` includes the SQL schema in the function bundle.
+2. Add the **Turso** integration to the API project from Vercel Marketplace. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+3. Add `JWT_SECRET` (at least 32 random characters), `JWT_EXPIRES_IN=1d`, `NODE_ENV=production`, and `CORS_ORIGINS` set to the exact frontend origin (for example `https://kizuna.vercel.app`) to the API project. Redeploy it after adding variables.
+4. Create the frontend project from the same repository with **Root Directory** set to `frontend/`. Set `VITE_API_BASE` to the API deployment URL plus `/api` (for example `https://kizuna-api.vercel.app/api`), then deploy.
+5. Add any additional frontend production or preview origins to the API's `CORS_ORIGINS` value, separated by commas.
+
+The two Vercel projects deploy independently from the same repo. Once linked, a push can trigger both deployments. Check `https://<api-deployment>/api/health`; a healthy response includes `"database":"connected"`.
+
+To provision an admin in production, pull the API project's production environment variables into `backend/.env`, add `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to that ignored file, then run `npm run admin:create` from `backend/`. The script connects to Turso when its URL and token are set. Do not commit `.env` or the local database.
+
+Existing local user, internship, and application records are not automatically copied to Turso. Create or import demo records there separately after the production database is connected.
 
 ## API endpoints
 

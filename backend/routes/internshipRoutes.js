@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   createInternship, deleteInternship, getInternship, listInternships, updateInternship,
 } from '../controllers/internshipController.js';
@@ -12,10 +13,10 @@ import {
 
 const router = Router();
 
-router.get('/', optionalAuthMiddleware, validate(internshipQuerySchema, 'query'), listInternships);
-router.get('/:id', optionalAuthMiddleware, validate(internshipIdSchema, 'params'), getInternship);
-router.post('/', authMiddleware, roleMiddleware('admin'), validate(createInternshipSchema), createInternship);
-router.put('/:id', authMiddleware, roleMiddleware('admin'), validate(internshipIdSchema, 'params'), validate(updateInternshipSchema), updateInternship);
-router.delete('/:id', authMiddleware, roleMiddleware('admin'), validate(internshipIdSchema, 'params'), deleteInternship);
+router.get('/', optionalAuthMiddleware, validate(internshipQuerySchema, 'query'), asyncHandler(listInternships));
+router.get('/:id', optionalAuthMiddleware, validate(internshipIdSchema, 'params'), asyncHandler(getInternship));
+router.post('/', authMiddleware, roleMiddleware('admin'), validate(createInternshipSchema), asyncHandler(createInternship));
+router.put('/:id', authMiddleware, roleMiddleware('admin'), validate(internshipIdSchema, 'params'), validate(updateInternshipSchema), asyncHandler(updateInternship));
+router.delete('/:id', authMiddleware, roleMiddleware('admin'), validate(internshipIdSchema, 'params'), asyncHandler(deleteInternship));
 
 export default router;

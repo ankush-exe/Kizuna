@@ -9,6 +9,6 @@ const router = Router();
 
 router.post('/register', validate(registerSchema), asyncHandler(register));
 router.post('/login', validate(loginSchema), asyncHandler(login));
-router.get('/me', authMiddleware, me);
+router.get('/me', authMiddleware, asyncHandler(me));
 
 export default router;

@@ -21,30 +21,30 @@ const serialize = (row) => row && ({
 });
 
 class Application {
-  static create({ studentId, internshipId, coverLetter, resumeUrl }) {
-    const result = db.prepare(`
+  static async create({ studentId, internshipId, coverLetter, resumeUrl }) {
+    const result = await db.prepare(`
       INSERT INTO applications (student_id, internship_id, cover_letter, resume_url)
       VALUES (?, ?, ?, ?)
     `).run(studentId, internshipId, coverLetter, resumeUrl ?? null);
     return Application.findById(Number(result.lastInsertRowid));
   }
 
-  static findById(id) {
-    return serialize(db.prepare(`${select} WHERE a.id = ?`).get(id));
+  static async findById(id) {
+    return serialize(await db.prepare(`${select} WHERE a.id = ?`).get(id));
   }
 
-  static list({ studentId, limit = 20, offset = 0 } = {}) {
+  static async list({ studentId, limit = 20, offset = 0 } = {}) {
     const where = studentId === undefined ? '' : 'WHERE a.student_id = ?';
     const params = studentId === undefined ? [limit, offset] : [studentId, limit, offset];
-    const rows = db.prepare(`${select} ${where} ORDER BY a.created_at DESC LIMIT ? OFFSET ?`).all(...params);
+    const rows = await db.prepare(`${select} ${where} ORDER BY a.created_at DESC LIMIT ? OFFSET ?`).all(...params);
     const count = studentId === undefined
-      ? db.prepare('SELECT COUNT(*) AS count FROM applications').get().count
-      : db.prepare('SELECT COUNT(*) AS count FROM applications WHERE student_id = ?').get(studentId).count;
+      ? (await db.prepare('SELECT COUNT(*) AS count FROM applications').get()).count
+      : (await db.prepare('SELECT COUNT(*) AS count FROM applications WHERE student_id = ?').get(studentId)).count;
     return { items: rows.map(serialize), total: count };
   }
 
-  static updateStatus(id, status) {
-    db.prepare(`UPDATE applications SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
+  static async updateStatus(id, status) {
+    await db.prepare(`UPDATE applications SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
       .run(status, id);
     return Application.findById(id);
   }
