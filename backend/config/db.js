@@ -1,10 +1,28 @@
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { PrismaClient } from '@prisma/client';
-import { databaseUrl, ensureDatabaseDirectory } from './databasePath.js';
+import Database from 'better-sqlite3';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Keep the SQLite database in this project directory; no external URL is accepted.
-ensureDatabaseDirectory();
+const backendDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dataDirectory = resolve(backendDirectory, 'data');
+const databasePath = resolve(dataDirectory, 'kizuna.db');
+const pathFromData = relative(dataDirectory, databasePath);
 
-const adapter = new PrismaBetterSqlite3({ url: databaseUrl });
+if (pathFromData.startsWith(`..${sep}`) || pathFromData === '..' || pathFromData === '') {
+  throw new Error('Kizuna database path must stay inside backend/data.');
+}
 
-export const prisma = new PrismaClient({ adapter });
+let db = null;
+
+try {
+  mkdirSync(dataDirectory, { recursive: true });
+  db = new Database(databasePath);
+  db.pragma('foreign_keys = ON');
+  db.exec(readFileSync(resolve(backendDirectory, 'database/schema.sql'), 'utf8'));
+} catch (error) {
+  db?.close();
+  db = null;
+  console.error(`Kizuna SQLite database is unavailable: ${error.message}`);
+}
+
+export { databasePath, db };
