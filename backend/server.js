@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import authRoutes from './routes/authRoutes.js';
 import internshipRoutes from './routes/internshipRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import { databaseTarget, db, logDatabaseDiagnostic } from './config/db.js';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/errorMiddleware.js';
 
@@ -41,6 +42,7 @@ app.get('/api/health', async (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/internships', internshipRoutes);
 app.use('/api/applications', applicationRoutes);
+app.use('/api/users', userRoutes);
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 

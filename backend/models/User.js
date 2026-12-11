@@ -1,4 +1,4 @@
-import { db } from '../config/db.js';
+import { db, prisma } from '../config/db.js';
 
 const toPublicUser = ({ id, name, email, role, created_at: createdAt, updated_at: updatedAt }) => ({
   id, name, email, role, createdAt, updatedAt,
@@ -26,6 +26,13 @@ class User {
       UPDATE users SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?
     `).run(name.trim(), id);
     return User.findById(id);
+  }
+
+  static async deleteAccount(id) {
+    return prisma.$transaction(async (transaction) => {
+      await transaction.$executeRawUnsafe('DELETE FROM applications WHERE student_id = ?', id);
+      return transaction.$executeRawUnsafe('DELETE FROM users WHERE id = ?', id);
+    });
   }
 }
 

@@ -103,6 +103,8 @@ Success responses have `{ "success": true, "message": "...", "data": {} }`. Erro
 | POST | `/api/auth/login` | Public | Log in; receive a JWT |
 | GET | `/api/auth/me` | Authenticated | Current safe user profile |
 | PATCH | `/api/auth/me` | Authenticated | Update the current user's name |
+| PATCH | `/api/users/me` | Authenticated | Update the current user's name |
+| DELETE | `/api/users/me` | Authenticated | Delete the current user's account and applications |
 | GET | `/api/internships` | Public | Active internships; supports `q`, `page`, `limit` |
 | GET | `/api/internships/:id` | Public/Admin | Active details; admins can also read inactive listings |
 | POST | `/api/internships` | Admin | Create an internship |
