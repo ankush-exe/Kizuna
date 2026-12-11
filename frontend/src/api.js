@@ -37,6 +37,8 @@ export const api = {
   register: (body) => request('/auth/register', json('POST', body)),
   login: (body) => request('/auth/login', json('POST', body)),
   me: () => request('/auth/me'),
+  updateMyName: (name) => request('/users/me', json('PATCH', { name })),
+  deleteMyAccount: () => request('/users/me', { method: 'DELETE' }),
   internships: ({ q = '', page = 1, limit = 20, status } = {}) => {
     const query = new URLSearchParams({ q, page: String(page), limit: String(limit) });
     if (status) query.set('status', status);

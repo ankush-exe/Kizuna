@@ -141,6 +141,24 @@ function ApplyModal({ internship, onClose, onSubmit, busy }) {
   );
 }
 
+function AccountModal({ user, onClose, onSaveName, onDeleteAccount, busy }) {
+  const [name, setName] = useState(user.name);
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault(); setError('');
+    try { await onSaveName(name.trim()); }
+    catch (err) { setError(err.message); }
+  }
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section className="modal form-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
+      <div className="modal-heading"><div><span className="eyebrow">YOUR PROFILE</span><h2 id="account-title">Account settings</h2><p className="muted">Update the name shown on your Kizuna profile.</p></div><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      <form className="form-stack" onSubmit={save}><label>Your name<input autoComplete="name" required minLength="2" maxLength="100" value={name} onChange={(event) => setName(event.target.value)} /></label><div className="form-actions"><button type="button" className="button button-quiet" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={busy || name.trim() === user.name}>{busy ? 'Saving…' : 'Save name'}<span>↗</span></button></div></form>
+      <div className="account-danger-zone"><h3>Delete account</h3><p>This permanently deletes your account and your applications.</p><button type="button" className="button button-danger" onClick={onDeleteAccount} disabled={busy}>Delete my account</button></div>
+    </section>
+  </div>;
+}
+
 function App() {
   const [user, setUser] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(Boolean(localStorage.getItem('kizuna.token')));
@@ -157,6 +175,7 @@ function App() {
   const [editingInternship, setEditingInternship] = useState(undefined);
   const [applyingTo, setApplyingTo] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   function notify(message, kind = 'success') {
     setNotice({ message, kind });
@@ -272,6 +291,28 @@ function App() {
     } catch (error) { notify(error.message, 'error'); }
   }
 
+  async function saveMyName(name) {
+    setBusy(true);
+    try {
+      const result = await api.updateMyName(name);
+      setUser(result.data.user);
+      setAccountOpen(false);
+      notify('Your name was updated.');
+    } finally { setBusy(false); }
+  }
+
+  async function deleteMyAccount() {
+    if (!window.confirm('Delete your account and all of your applications? This cannot be undone.')) return;
+    setBusy(true);
+    try {
+      await api.deleteMyAccount();
+      signOut();
+      setAccountOpen(false);
+      notify('Your account and applications were deleted.');
+    } catch (error) { notify(error.message, 'error'); }
+    finally { setBusy(false); }
+  }
+
   const isAdmin = user?.role === 'admin';
   const navItems = isAdmin
     ? [['explore', 'Opportunities', '⌕'], ['manage', 'Manage listings', '▤'], ['review', 'Applications', '↗']]
@@ -283,7 +324,7 @@ function App() {
     <div id="top" className="app-shell">
       <header className="topbar">
         <div className="topbar-inner"><Logo /><nav className="top-nav" aria-label="Main navigation">{navItems.map(([id, label]) => <button key={id} className={`nav-link ${page === id ? 'nav-active' : ''}`} onClick={() => setPage(id)}>{label}</button>)}</nav>
-          <div className="topbar-right"><span className={`connection ${health}`}><i />{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Connecting'}</span>{user ? <div className="user-menu"><span className="avatar">{initials(user.name)}</span><span className="user-name">{user.name}</span><button className="text-button signout" onClick={signOut}>Sign out</button></div> : <button className="button button-dark button-small" onClick={() => setAuthMode('login')}>Sign in <span>↗</span></button>}</div>
+          <div className="topbar-right"><span className={`connection ${health}`}><i />{health === 'online' ? 'API connected' : health === 'offline' ? 'API offline' : 'Connecting'}</span>{user ? <div className="user-menu"><span className="avatar">{initials(user.name)}</span><span className="user-name">{user.name}</span><button className="text-button signout" onClick={() => setAccountOpen(true)}>Account</button><button className="text-button signout" onClick={signOut}>Sign out</button></div> : <button className="button button-dark button-small" onClick={() => setAuthMode('login')}>Sign in <span>↗</span></button>}</div>
         </div>
       </header>
 
@@ -318,6 +359,7 @@ function App() {
       {authMode && <AuthModal mode={authMode} onClose={() => setAuthMode(null)} onModeChange={setAuthMode} onSubmit={submitAuth} busy={busy} />}
       {editingInternship !== undefined && user?.role === 'admin' && <InternshipForm internship={editingInternship} onClose={() => setEditingInternship(undefined)} onSave={saveInternship} busy={busy} />}
       {applyingTo && <ApplyModal internship={applyingTo} onClose={() => setApplyingTo(null)} onSubmit={submitApplication} busy={busy} />}
+      {accountOpen && user && <AccountModal user={user} onClose={() => setAccountOpen(false)} onSaveName={saveMyName} onDeleteAccount={deleteMyAccount} busy={busy} />}
     </div>
   );
 }

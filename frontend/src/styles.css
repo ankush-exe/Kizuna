@@ -117,6 +117,8 @@ h1, h2, h3, p { margin-top: 0; }
 .button-primary:hover:not(:disabled) { background: var(--green-dark); }
 .button-dark { color: #fffefa; background: #26342c; }
 .button-dark:hover:not(:disabled) { background: #17241c; }
+.button-danger { color: #fff; background: #a44f42; }
+.button-danger:hover:not(:disabled) { background: #873d33; }
 .button-outline { border-color: #dce1d9; color: #3c5545; background: transparent; }
 .button-outline:hover:not(:disabled) { border-color: #9bb29e; background: #f4f6f0; }
 .button-quiet { color: #627067; background: transparent; }
@@ -223,6 +225,10 @@ h1, h2, h3, p { margin-top: 0; }
 .apply-modal { width: min(100%, 580px); }
 .apply-modal .form-stack { gap: 17px; }
 .apply-modal .form-actions { margin-top: 4px; }
+.account-modal { width: min(100%, 520px); }
+.account-danger-zone { margin-top: 29px; padding-top: 21px; border-top: 1px solid #eee1dc; }
+.account-danger-zone h3 { margin: 0 0 5px; color: #814c43; font-size: 12px; }
+.account-danger-zone p { margin: 0 0 13px; color: #8c817d; font-size: 10px; line-height: 1.6; }
 .toast { position: fixed; z-index: 40; right: 24px; bottom: 22px; max-width: min(420px, calc(100vw - 32px)); display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #d7e2d6; border-radius: 4px; color: #365b42; background: #f6faf3; box-shadow: 0 10px 32px rgba(25, 40, 30, .12); font-size: 11px; animation: rise-in .2s ease-out; }
 .toast > span { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #e5efe2; font-size: 10px; font-weight: 700; }
 .toast button { margin-left: auto; border: 0; color: #849085; background: transparent; font-size: 16px; }
