@@ -8,3 +8,4 @@ backend/data/*.db-shm
 backend/data/*.db-wal
 backend/data/kizuna.db
 frontend/.vite/
+.vercel
