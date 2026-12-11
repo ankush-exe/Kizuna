@@ -1,6 +1,7 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { PrismaClient } from '@prisma/client';
+import { fetch as libsqlFetch } from '@libsql/isomorphic-fetch';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { databaseUrl, ensureDatabaseDirectory, isProductionDatabase } from './databasePath.js';
@@ -12,12 +13,6 @@ const tursoToken = process.env.TURSO_AUTH_TOKEN;
 if (isProductionDatabase && (!tursoUrl || !tursoToken)) {
   throw new Error('Production requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
 }
-
-const adapter = isProductionDatabase
-  ? new PrismaLibSql({ url: tursoUrl, authToken: tursoToken })
-  : new PrismaBetterSqlite3({ url: databaseUrl });
-export const databaseTarget = isProductionDatabase ? 'turso' : 'sqlite';
-export const prisma = new PrismaClient({ adapter });
 
 const sensitiveField = /authorization|auth.?token|token|jwt|password|secret|credential|cookie|headers?|connection.?string|database.?url|params?|arguments?|bind.?values/i;
 const diagnosticSecrets = [
@@ -73,6 +68,28 @@ const sanitizeDiagnosticValue = (value, key = '', seen = new WeakSet(), depth = 
   return result;
 };
 
+const diagnosticFetch = async (...args) => {
+  const response = await libsqlFetch(...args);
+  if (!response.ok) {
+    let responseBody = '[response body unavailable]';
+    try {
+      const rawBody = await response.clone().text();
+      try {
+        responseBody = sanitizeDiagnosticValue(JSON.parse(rawBody));
+      } catch {
+        responseBody = sanitizeText(rawBody);
+      }
+    } catch {
+      // The original response remains available to the libSQL client.
+    }
+    console.error('[turso-http-diagnostic]', {
+      httpStatus: response.status,
+      responseBody,
+    });
+  }
+  return response;
+};
+
 const findHttpStatus = (value, seen = new WeakSet(), depth = 0) => {
   if (typeof value === 'string') {
     return Number(value.match(/HTTP\s+status\s+(\d{3})/i)?.[1]);
@@ -94,6 +111,15 @@ export function logDatabaseDiagnostic(error, { diagnosticId = randomUUID(), stag
   console.error('[database-diagnostic]', {
     diagnosticId,
     stage: error?.databaseStage ?? stage,
+    productionCredentialShape: {
+      urlPresent: Boolean(tursoUrl),
+      tokenPresent: Boolean(tursoToken),
+      urlEdgeWhitespace: Boolean(tursoUrl && tursoUrl !== tursoUrl.trim()),
+      tokenEdgeWhitespace: Boolean(tursoToken && tursoToken !== tursoToken.trim()),
+      urlQuoteWrapped: Boolean(tursoUrl && /^(".*"|'.*')$/.test(tursoUrl)),
+      tokenQuoteWrapped: Boolean(tursoToken && /^(".*"|'.*')$/.test(tursoToken)),
+      urlProtocol: (() => { try { return new URL(tursoUrl).protocol; } catch { return 'invalid'; } })(),
+    },
     prismaCode: error?.code,
     prismaMessage: sanitizeText(error?.message ?? 'Unknown database error'),
     prismaMeta: sanitizeDiagnosticValue(error?.meta),
@@ -102,6 +128,12 @@ export function logDatabaseDiagnostic(error, { diagnosticId = randomUUID(), stag
   });
   return diagnosticId;
 }
+
+const adapter = isProductionDatabase
+  ? new PrismaLibSql({ url: tursoUrl, authToken: tursoToken, fetch: diagnosticFetch })
+  : new PrismaBetterSqlite3({ url: databaseUrl });
+export const databaseTarget = isProductionDatabase ? 'turso' : 'sqlite';
+export const prisma = new PrismaClient({ adapter });
 
 let initialization;
 
