@@ -1,3 +1,5 @@
+import { logDatabaseDiagnostic } from '../config/db.js';
+
 export const notFoundMiddleware = (_req, _res, next) => {
   const error = new Error('Route not found.');
   error.statusCode = 404;
@@ -10,12 +12,7 @@ export const errorMiddleware = (error, _req, res, _next) => {
     ? error.statusCode
     : Number.isInteger(error.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
   if (status >= 500) {
-    console.error('[request]', {
-      event: 'request_failed',
-      status,
-      errorType: typeof error?.name === 'string' ? error.name : 'Error',
-      code: typeof error?.code === 'string' ? error.code : undefined,
-    });
+    logDatabaseDiagnostic(error, { stage: 'request-failed' });
   }
 
   res.status(status).json({

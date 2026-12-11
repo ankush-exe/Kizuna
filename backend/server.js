@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import authRoutes from './routes/authRoutes.js';
 import internshipRoutes from './routes/internshipRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
-import { databaseTarget, db } from './config/db.js';
+import { databaseTarget, db, logDatabaseDiagnostic } from './config/db.js';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/errorMiddleware.js';
 
 const app = express();
@@ -26,13 +26,14 @@ app.get('/api/health', async (_req, res) => {
       database: 'connected',
       databaseTarget,
     });
-  } catch {
-    console.error('[database]', { event: 'health_check_failed', target: databaseTarget });
+  } catch (error) {
+    const diagnosticId = logDatabaseDiagnostic(error, { stage: 'health-check' });
     return res.status(503).json({
       success: false,
       message: 'Kizuna API database is unavailable',
       database: 'disconnected',
       databaseTarget,
+      diagnosticId,
     });
   }
 });
