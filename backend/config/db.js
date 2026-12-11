@@ -30,14 +30,61 @@ export const prisma = new PrismaClient({ adapter });
 
 let initialization;
 
+const splitSchemaStatements = (schema) => schema
+  .split(/;\s*(?=CREATE\b|$)/i)
+  .map((part) => part.trim())
+  .filter(Boolean);
+
+async function ensureHiredStatusConstraint(statements) {
+  const rows = await prisma.$queryRawUnsafe(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'applications'",
+  );
+  const tableSql = rows[0]?.sql || '';
+  if (!tableSql || tableSql.includes("'hired'")) return;
+
+  await prisma.$executeRawUnsafe('PRAGMA foreign_keys = OFF');
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE applications_migrated (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        student_id INTEGER NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        internship_id INTEGER NOT NULL REFERENCES internships(id) ON UPDATE CASCADE ON DELETE RESTRICT,
+        cover_letter TEXT NOT NULL,
+        resume_url TEXT,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'shortlisted', 'hired', 'rejected')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        UNIQUE (student_id, internship_id)
+      )
+    `);
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO applications_migrated (id, student_id, internship_id, cover_letter, resume_url, status, created_at, updated_at)
+      SELECT id, student_id, internship_id, cover_letter, resume_url, status, created_at, updated_at FROM applications
+    `);
+    await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS users_restrict_application_delete');
+    await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS internships_restrict_application_delete');
+    await prisma.$executeRawUnsafe('DROP TABLE applications');
+    await prisma.$executeRawUnsafe('ALTER TABLE applications_migrated RENAME TO applications');
+    for (const statement of statements) {
+      if (/^CREATE\s+(INDEX|TRIGGER)\b/i.test(statement)) {
+        await prisma.$executeRawUnsafe(statement);
+      }
+    }
+  } finally {
+    await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON');
+  }
+}
+
 export async function initializeDatabase() {
   if (!initialization) {
     initialization = (async () => {
       await prisma.$executeRawUnsafe('PRAGMA foreign_keys = ON');
       const schema = readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8');
-      for (const statement of schema.split(/;\s*(?=CREATE\b|$)/i).map((part) => part.trim()).filter(Boolean)) {
+      const statements = splitSchemaStatements(schema);
+      for (const statement of statements) {
         await prisma.$executeRawUnsafe(statement);
       }
+      await ensureHiredStatusConstraint(statements);
       return prisma;
     })().catch((error) => {
       initialization = undefined;

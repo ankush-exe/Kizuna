@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS applications (
   internship_id INTEGER NOT NULL REFERENCES internships(id) ON UPDATE CASCADE ON DELETE RESTRICT,
   cover_letter TEXT NOT NULL,
   resume_url TEXT,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'shortlisted', 'rejected')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'shortlisted', 'hired', 'rejected')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   UNIQUE (student_id, internship_id)

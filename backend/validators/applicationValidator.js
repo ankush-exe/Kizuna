@@ -7,7 +7,7 @@ export const createApplicationSchema = z.object({
 });
 
 export const applicationStatusSchema = z.object({
-  status: z.enum(['pending', 'reviewing', 'shortlisted', 'rejected']),
+  status: z.enum(['pending', 'reviewing', 'shortlisted', 'hired', 'rejected']),
 });
 
 export const applicationIdSchema = z.object({ id: z.coerce.number().int().positive().safe() });

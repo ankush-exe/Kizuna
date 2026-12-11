@@ -48,8 +48,9 @@ function AuthModal({ mode, onClose, onModeChange, onSubmit, busy }) {
   );
 }
 
-function InternshipCard({ internship, onApply, onEdit, onDelete, isAdmin, isStudent }) {
+function InternshipCard({ internship, application, onApply, onViewApplications, onEdit, onDelete, isAdmin, isStudent }) {
   const type = internship.internshipType || 'hybrid';
+  const isHired = application?.status === 'hired';
   return (
     <article className="internship-card">
       <div className="card-topline"><div className="company-mark">{initials(internship.company)}</div><span className={`status-pill ${internship.status === 'inactive' ? 'status-muted' : ''}`}>{internship.status || 'active'}</span></div>
@@ -59,22 +60,29 @@ function InternshipCard({ internship, onApply, onEdit, onDelete, isAdmin, isStud
       <div className="tag-row"><span className="tag"><span>⌖</span>{internship.location}</span><span className="tag"><span>◷</span>{type}</span><span className="tag"><span>◌</span>{internship.duration}</span></div>
       {internship.requirements?.length > 0 && <div className="skill-row">{internship.requirements.slice(0, 3).map((item) => <span className="skill" key={item}>{item}</span>)}</div>}
       <div className="card-footer"><div><span className="stipend">{internship.stipend || 'Compensation varies'}</span><span className="deadline">Apply by {formatDate(internship.applicationDeadline)}</span></div>
-        {isAdmin ? <div className="card-actions"><button className="button button-quiet button-small" onClick={() => onEdit(internship)}>Edit</button><button className="icon-button danger-icon" onClick={() => onDelete(internship)} aria-label={`Delete ${internship.title}`}>⌫</button></div> : <button className="button button-outline button-small" onClick={onApply}>{isStudent ? 'Apply now' : 'Sign in to apply'}<span aria-hidden="true">↗</span></button>}
+        {isAdmin
+          ? <div className="card-actions"><button className="button button-quiet button-small" onClick={() => onEdit(internship)}>Edit</button><button className="icon-button danger-icon" onClick={() => onDelete(internship)} aria-label={`Delete ${internship.title}`}>⌫</button></div>
+          : isStudent && application
+            ? <button className={`button button-small ${isHired ? 'button-hired' : 'button-outline'}`} onClick={onViewApplications}>{isHired ? 'Working here ✓' : `Applied · ${application.status}`}</button>
+            : <button className="button button-outline button-small" onClick={onApply}>{isStudent ? 'Apply now' : 'Sign in to apply'}<span aria-hidden="true">↗</span></button>}
       </div>
     </article>
   );
 }
 
 function ApplicationCard({ application, isAdmin, onStatusChange }) {
+  const isHired = application.status === 'hired';
+  const statusLabel = isHired && !isAdmin ? 'Hired · Working here' : application.status;
   return (
-    <article className="application-card">
-      <div className="application-symbol">↗</div>
+    <article className={`application-card ${isHired ? 'application-card-hired' : ''}`}>
+      <div className="application-symbol">{isHired ? '✓' : '↗'}</div>
       <div className="application-main">
-        <div className="application-heading"><div><p className="company-name">{application.internship.company}</p><h3>{application.internship.title}</h3></div><span className={`application-status status-${application.status}`}>{application.status}</span></div>
+        <div className="application-heading"><div><p className="company-name">{application.internship.company}</p><h3>{application.internship.title}</h3></div><span className={`application-status status-${application.status}`}>{statusLabel}</span></div>
         <p className="application-meta">{isAdmin && <><span>{application.student.name}</span><span className="meta-divider">·</span></>}Applied {formatDate(application.createdAt)}</p>
+        {!isAdmin && isHired && <p className="hired-note">You were hired and are currently working at {application.internship.company}.</p>}
         <details className="cover-details"><summary>View cover letter</summary><p>{application.coverLetter}</p>{application.resumeUrl && <a href={application.resumeUrl} target="_blank" rel="noreferrer">Open resume ↗</a>}</details>
       </div>
-      {isAdmin && <label className="status-select-label">Update status<select value={application.status} onChange={(event) => onStatusChange(application.id, event.target.value)}><option value="pending">Pending</option><option value="reviewing">Reviewing</option><option value="shortlisted">Shortlisted</option><option value="rejected">Rejected</option></select></label>}
+      {isAdmin && <label className="status-select-label">Update status<select value={application.status} onChange={(event) => onStatusChange(application.id, event.target.value)}><option value="pending">Pending</option><option value="reviewing">Reviewing</option><option value="shortlisted">Shortlisted</option><option value="hired">Hired</option><option value="rejected">Rejected</option></select></label>}
     </article>
   );
 }
@@ -227,6 +235,7 @@ function App() {
   }, [user, search]);
 
   const activeApplications = useMemo(() => applications.filter((application) => application.status !== 'rejected').length, [applications]);
+  const applicationsByInternship = useMemo(() => new Map(applications.map((application) => [application.internship.id, application])), [applications]);
 
   async function submitAuth(values) {
     setBusy(true);
@@ -340,17 +349,17 @@ function App() {
           <section className="content-section" aria-labelledby="opportunities-title">
             <div className="section-heading"><div><span className="eyebrow">THE RIGHT PLACE, RIGHT NOW</span><h2 id="opportunities-title">{isAdmin ? 'All opportunities' : 'Open opportunities'} <span className="count-badge">{pagination.total}</span></h2><p>{isAdmin ? 'Keep listings useful, current, and welcoming.' : 'Small teams, big ideas, and room to learn.'}</p></div>{isAdmin && <button className="button button-primary" onClick={() => setEditingInternship(null)}>＋ New listing</button>}</div>
             <form className="search-bar" onSubmit={(event) => { event.preventDefault(); setSearch(searchText.trim()); }}><span className="search-icon">⌕</span><input aria-label="Search internships" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search roles, companies, or skills" /><button className="button button-dark button-small">Search <span>↗</span></button></form>
-            {loading ? <LoadingState /> : internships.length ? <div className="internship-grid">{internships.map((internship) => <InternshipCard key={internship.id} internship={internship} isAdmin={isAdmin} isStudent={user?.role === 'student'} onApply={() => user ? setApplyingTo(internship) : setAuthMode('login')} onEdit={setEditingInternship} onDelete={removeInternship} />)}</div> : <EmptyState title={search ? 'No roles found for that search.' : 'No opportunities just yet.'} detail={isAdmin ? 'Create a listing to make it visible here.' : 'Try another search, or check back soon.'} />}
+            {loading ? <LoadingState /> : internships.length ? <div className="internship-grid">{internships.map((internship) => <InternshipCard key={internship.id} internship={internship} application={user?.role === 'student' ? applicationsByInternship.get(internship.id) : undefined} isAdmin={isAdmin} isStudent={user?.role === 'student'} onApply={() => user ? setApplyingTo(internship) : setAuthMode('login')} onViewApplications={() => setPage('applications')} onEdit={setEditingInternship} onDelete={removeInternship} />)}</div> : <EmptyState title={search ? 'No roles found for that search.' : 'No opportunities just yet.'} detail={isAdmin ? 'Create a listing to make it visible here.' : 'Try another search, or check back soon.'} />}
             {pagination.pages > 1 && <div className="pagination"><span>Page {pagination.page} of {pagination.pages}</span><button className="button button-outline button-small" onClick={async () => { const next = await api.internships({ q: search, page: pagination.page + 1, limit: 50, status: isAdmin ? 'all' : undefined }); setInternships((items) => [...items, ...next.data.internships]); setPagination(next.data.pagination); }}>Load more opportunities</button></div>}
           </section>
           <section className="closing-callout"><div className="closing-symbol">✳</div><div><span className="eyebrow">A LITTLE MOMENTUM GOES A LONG WAY</span><h2>Curiosity is a great place to start.</h2><p>Make a profile, explore a few roles, and see where the conversation takes you.</p></div>{!user && <button className="button button-light" onClick={() => setAuthMode('register')}>Create your profile <span>↗</span></button>}</section>
         </>}
 
-        {page === 'applications' && user?.role === 'student' && <section className="dashboard-section"><SectionTitle eyebrow="YOUR JOURNEY" title="My applications" subtitle="Keep an eye on the opportunities you’ve reached for." /><div className="summary-grid"><SummaryCard label="Applications sent" value={applications.length} note="Every first step counts" symbol="↗" /><SummaryCard label="In progress" value={activeApplications} note="Still moving forward" symbol="◷" /><SummaryCard label="Shortlisted" value={applications.filter((item) => item.status === 'shortlisted').length} note="A little momentum" symbol="✳" /></div>{applications.length ? <div className="application-list">{applications.map((application) => <ApplicationCard key={application.id} application={application} />)}</div> : <EmptyState title="Your story starts with one application." detail="Explore the open roles and find one that feels right." action={<button className="button button-primary" onClick={() => setPage('explore')}>Explore opportunities ↗</button>} />}</section>}
+        {page === 'applications' && user?.role === 'student' && <section className="dashboard-section"><SectionTitle eyebrow="YOUR JOURNEY" title="My applications" subtitle="Keep an eye on the opportunities you’ve reached for." /><div className="summary-grid"><SummaryCard label="Applications sent" value={applications.length} note="Every first step counts" symbol="↗" /><SummaryCard label="In progress" value={activeApplications} note="Still moving forward" symbol="◷" /><SummaryCard label="Shortlisted" value={applications.filter((item) => item.status === 'shortlisted').length} note="A little momentum" symbol="✳" /><SummaryCard label="Working here" value={applications.filter((item) => item.status === 'hired').length} note="Hired roles" symbol="✓" /></div>{applications.length ? <div className="application-list">{applications.map((application) => <ApplicationCard key={application.id} application={application} />)}</div> : <EmptyState title="Your story starts with one application." detail="Explore the open roles and find one that feels right." action={<button className="button button-primary" onClick={() => setPage('explore')}>Explore opportunities ↗</button>} />}</section>}
 
         {page === 'manage' && isAdmin && <section className="dashboard-section"><SectionTitle eyebrow="OPPORTUNITY MANAGEMENT" title="Manage listings" subtitle="Keep every role accurate and open for the right amount of time." action={<button className="button button-primary" onClick={() => setEditingInternship(null)}>＋ New listing</button>} /><div className="management-toolbar"><span>{internships.length} listing{internships.length === 1 ? '' : 's'}</span><button className="text-button" onClick={() => setSearch('')}>Clear search</button></div>{internships.length ? <div className="internship-grid">{internships.map((internship) => <InternshipCard key={internship.id} internship={internship} isAdmin isStudent={false} onEdit={setEditingInternship} onDelete={removeInternship} />)}</div> : <EmptyState title="No listings yet" detail="Create an opportunity and it will appear here." action={<button className="button button-primary" onClick={() => setEditingInternship(null)}>Create a listing ↗</button>} />}</section>}
 
-        {page === 'review' && isAdmin && <section className="dashboard-section"><SectionTitle eyebrow="CANDIDATE PIPELINE" title="Applications" subtitle="A thoughtful review can make someone’s next step possible." /><div className="review-summary"><div><strong>{applications.length}</strong><span>Total received</span></div><div><strong>{applications.filter((item) => item.status === 'pending').length}</strong><span>Need a first look</span></div><div><strong>{applications.filter((item) => item.status === 'shortlisted').length}</strong><span>Shortlisted</span></div></div>{applications.length ? <div className="application-list">{applications.map((application) => <ApplicationCard key={application.id} application={application} isAdmin onStatusChange={changeApplicationStatus} />)}</div> : <EmptyState title="No applications have arrived yet." detail="Applications will appear here once students apply to your active listings." />}</section>}
+        {page === 'review' && isAdmin && <section className="dashboard-section"><SectionTitle eyebrow="CANDIDATE PIPELINE" title="Applications" subtitle="A thoughtful review can make someone’s next step possible." /><div className="review-summary"><div><strong>{applications.length}</strong><span>Total received</span></div><div><strong>{applications.filter((item) => item.status === 'pending').length}</strong><span>Need a first look</span></div><div><strong>{applications.filter((item) => item.status === 'shortlisted').length}</strong><span>Shortlisted</span></div><div><strong>{applications.filter((item) => item.status === 'hired').length}</strong><span>Hired</span></div></div>{applications.length ? <div className="application-list">{applications.map((application) => <ApplicationCard key={application.id} application={application} isAdmin onStatusChange={changeApplicationStatus} />)}</div> : <EmptyState title="No applications have arrived yet." detail="Applications will appear here once students apply to your active listings." />}</section>}
 
       </main>
 
